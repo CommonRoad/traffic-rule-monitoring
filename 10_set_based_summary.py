@@ -10,10 +10,9 @@ from pathlib import Path
 from commonroad.common.file_reader import CommonRoadFileReader
 from commonroad.common.file_writer import CommonRoadFileWriter, OverwriteExistingFile
 from commonroad.common.util import FileFormat
-from commonroad_rp.reactive_planner import ReactivePlanner
 from commonroad_rp.utility.config import ReactivePlannerConfiguration
-from commonroad_rp.utility.utils_coordinate_system import create_coordinate_system, create_initial_ref_path
 
+from evaluation.planning.rp_planner import plan_first_step
 from evaluation.set_based.set_based_common import set_scenario_id
 
 REPO_ROOT = Path(__file__).parent
@@ -91,12 +90,7 @@ def run_once(scenario_path: Path, with_monitor: bool) -> dict:
 
     # Run a single planning step inline (instead of execute_rp from set_based_common)
     # so we don't pull in the unconditional visualization path.
-    ref_path = create_initial_ref_path(rp_config.scenario.lanelet_network, rp_config.planning_problem)
-    planner = ReactivePlanner(rp_config)
-    planner.set_reference_path(coordinate_system=create_coordinate_system(ref_path))
-    planner.record_state_and_input(planner.x_0)
-    planner.set_desired_velocity(current_speed=planner.x_0.velocity)
-    optimal = planner.plan()  # rejection counts are emitted to the log here
+    planner, optimal = plan_first_step(rp_config)  # rejection counts are emitted to the log here
 
     solved = False
     if optimal is not None:

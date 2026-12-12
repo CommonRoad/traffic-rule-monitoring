@@ -3,62 +3,27 @@ from typing import List, Union
 
 from commonroad.common.common_scenario import ScenarioID
 from commonroad.visualization.mp_renderer import MPRenderer
-from commonroad_rp.reactive_planner import ReactivePlanner
 from commonroad_rp.utility.config import ReactivePlannerConfiguration
-from commonroad_rp.utility.utils_coordinate_system import (
-    CoordinateSystem,
-    create_coordinate_system,
-    create_initial_ref_path,
-)
 from commonroad_rp.utility.visualization import visualize_planner_at_timestep
 
 from evaluation.common.scenario_eval import create_ego_draw_params
+from evaluation.planning.rp_planner import plan_first_step
 from evaluation.set_based.set_based_vis import draw_figure
 
 
 def execute_rp(rp_config: ReactivePlannerConfiguration, pl: List[Union[int, float]], left_turn: bool):
-    ref_path_orig = create_initial_ref_path(rp_config.scenario.lanelet_network, rp_config.planning_problem)
+    # plan the first cycle with the high-level planner as in the closed-loop evaluation (evaluation.tex:21)
+    rp_config.planning.high_level_planner = True
+    planner, optimal = plan_first_step(rp_config)
+    if optimal is None:
+        raise RuntimeError(f"No rule-compliant trajectory found, rejected candidates: {len(planner.feedback)}")
 
-    # pre-process reference path and create coordinate system
-    rp_cosys: CoordinateSystem = create_coordinate_system(ref_path_orig)
-
-    # initialize reactive planner
-    planner = ReactivePlanner(rp_config)
-
-    # set coordinate system in planner
-    planner.set_reference_path(coordinate_system=rp_cosys)
-
-    planner.record_state_and_input(planner.x_0)
-
-    sampling_iteration_in_planner = True
-
-    current_count = len(planner.record_state_list) - 1
-
-    plan_new_trajectory = current_count % rp_config.planning.replanning_frequency == 0
-    if plan_new_trajectory:
-        planner.set_desired_velocity(current_speed=planner.x_0.velocity)
-        if sampling_iteration_in_planner:
-            optimal = planner.plan()
-        else:
-            optimal = None
-            i = 1
-            while optimal is None and i <= planner.sampling_level:
-                optimal = planner.plan(i)
-
-        planner.record_state_and_input(optimal[0].state_list[1])
-
-        planner.reset(
-            initial_state_cart=planner.record_state_list[-1],
-            initial_state_curv=(optimal[1][1], optimal[2][1]),
-            collision_checker=planner.collision_checker,
-            coordinate_system=planner.coordinate_system,
-        )
-
-        if rp_config.debug.show_plots or rp_config.debug.save_plots:
-            ego_vehicle = planner.convert_state_list_to_commonroad_object(optimal[0].state_list)
-            sampled_trajectory_bundle = None
-            if rp_config.debug.draw_traj_set:
-                sampled_trajectory_bundle = deepcopy(planner.stored_trajectories)
+    if rp_config.debug.show_plots or rp_config.debug.save_plots:
+        ego_vehicle = planner.convert_state_list_to_commonroad_object(optimal[0].state_list)
+        sampled_trajectory_bundle = None
+        if rp_config.debug.draw_traj_set:
+            sampled_trajectory_bundle = deepcopy(planner.stored_trajectories)
+    current_count = 0
 
     if left_turn:
         draw_figure(

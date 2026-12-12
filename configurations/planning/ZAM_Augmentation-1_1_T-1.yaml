@@ -1,4 +1,6 @@
 planning:
+  # adapt the sampling space as in evaluation.tex:21 (see evaluation.planning.rp_planner)
+  high_level_planner: True
   replanning_frequency: 1
 
 vehicle:
