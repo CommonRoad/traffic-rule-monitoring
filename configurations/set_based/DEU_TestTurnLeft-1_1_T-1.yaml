@@ -33,7 +33,7 @@ debug:
 
 monitor:
   with_rule_monitoring: True
-  activated_traffic_rules: [ 'R_US5' ]
+  activated_traffic_rules: [ 'R_INS5' ]
   set_based: True
   trace_reset_option: "filter"
   log_level: "DEBUG"
