@@ -94,7 +94,7 @@ The configurations are named as in the paper:
 | Ours<sup>I</sup> | ✓ | ✓ | ✓ | ✓ | |
 | Ours<sup>E</sup> | ✓ | ✓ | ✓ | ✓ | ✓ |
 
-The configurations are defined in `src/evaluation/common/config.py`, together with the evaluated rule sets for interstates (R_G1–R_G4, R_I1–R_I5) and intersections (R_G1–R_G4, R_U1–R_U5).
+The configurations are defined in `src/evaluation/common/config.py`, together with the evaluated rule sets for interstates (R_G1–R_G4, R_I1–R_I5) and intersections (R_G1–R_G4, R_IN1–R_IN5).
 The predicate costs and satisfaction probabilities used for reordering are stored in `configurations/predicates/` (the `*_inverted.yaml` files are used for configurations without reordering).
 The names of rules, predicates, and functions also differ between the paper and the code; [docs/paper_code_names.md](docs/paper_code_names.md) maps them.
 

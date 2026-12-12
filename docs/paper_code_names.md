@@ -11,11 +11,11 @@ are marked explicitly. The names of the monitor configurations are listed in the
 | Paper                         | Code      | Remark                                                                                      |
 |-------------------------------|-----------|---------------------------------------------------------------------------------------------|
 | R-G1 ... R-G4                 | R_G1 ... R_G4 | safe distance, unnecessary braking, speed limit, traffic flow                           |
-| R-IN1 ... R-IN5               | R_U1 ... R_U5 | stop line (stop sign), traffic light, right before left, priority, turning left; the paper prefix IN (intersection) is U (urban) in the code |
+| R-IN1 ... R-IN5               | R_IN1 ... R_IN5 | stop line (stop sign), traffic light, right before left, priority, turning left |
 | R-I1 ... R-I5                 | R_I1 ... R_I5 | stopping, driving faster than left traffic, no reversing and turning, emergency lane (`R_I4`, "rescue lane"), entering vehicles |
 | R-G1 with set-based cut-in    | R_GS1     | set-based version of R_G1 ([`set_based_rules.h`](https://github.com/CommonRoad/commonroad-monitor/blob/develop/include/crmonitor_cpp/monitor/rules/set_based_rules.h)); uses `set_based_cutin` and the `_must`/`_may` predicate versions |
-| R-IN5 (set-based)             | R_US5     | set-based version of R_U5 ([`set_based_rules.h`](https://github.com/CommonRoad/commonroad-monitor/blob/develop/include/crmonitor_cpp/monitor/rules/set_based_rules.h)); uses the `_must`/`_may` predicate versions |
-| (not in the paper)            | R_G5 ... R_G14, R_I6, R_I7, R_U6 ... R_U12 | additional rules of commonroad-monitor, see [`docs/implemented_rules.md`](https://github.com/CommonRoad/commonroad-monitor/blob/develop/docs/implemented_rules.md) |
+| R-IN5 (set-based)             | R_INS5    | set-based version of R_IN5 ([`set_based_rules.h`](https://github.com/CommonRoad/commonroad-monitor/blob/develop/include/crmonitor_cpp/monitor/rules/set_based_rules.h)); uses the `_must`/`_may` predicate versions |
+| (not in the paper)            | R_G5 ... R_G14, R_I6, R_I7, R_IN6 ... R_IN12 | additional rules of commonroad-monitor, see [`docs/implemented_rules.md`](https://github.com/CommonRoad/commonroad-monitor/blob/develop/docs/implemented_rules.md) |
 
 ### Predicates
 | Paper                                  | Code                                         | Remark                                                                 |
