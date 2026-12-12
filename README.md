@@ -96,6 +96,7 @@ The paper and the code use different names:
 
 The configurations are defined in `src/evaluation/common/config.py`, together with the evaluated rule sets for interstates (R_G1–R_G5, R_I1–R_I5) and intersections (R_G1–R_G3, R_U2, R_U5, R_U12).
 The predicate costs and satisfaction probabilities used for reordering are stored in `configurations/predicates/` (the `*_inverted.yaml` files are used for configurations without reordering).
+The names of rules, predicates, and functions also differ between the paper and the code; [docs/paper_code_names.md](docs/paper_code_names.md) maps them.
 
 ## :arrow_forward: Replicating the Results from the Paper
 
