@@ -8,6 +8,8 @@ authors = [
     { name = "Matthias Althoff" },
 ]
 requires-python = ">=3.10,<3.12"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
 
 [tool.poetry]
 packages = [{ include = "evaluation", from = "src" }]
