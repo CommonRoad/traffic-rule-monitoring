@@ -35,6 +35,10 @@ monitor:
   with_rule_monitoring: True
   activated_traffic_rules: [ 'R_GS1' ]
   set_based: True
+  # kinematic bounds of the set-based prediction: SPOT defaults (spot-cpp Vehicle.h: a_max 8 m/s^2,
+  # v_max 83.33 m/s; braking -a_max)
+  obstacle_v_max: 83.3333
+  obstacle_a_max: 8.0
+  obstacle_a_min: -8.0
   trace_reset_option: "filter"
-  history_size: 0
   trace_step: [10, 1]
