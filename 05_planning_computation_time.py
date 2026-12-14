@@ -1,6 +1,7 @@
 import argparse
 import concurrent.futures
 import copy
+import csv
 import logging
 import statistics
 from pathlib import Path
@@ -21,7 +22,7 @@ from evaluation.common.config import (
 )
 from evaluation.common.cutoff import FAILED_CELL, format_cell
 from evaluation.common.scenario_eval import load_pred_costs
-from evaluation.planning.rp_planner import run_planner_cr_scenario
+from evaluation.planning.rp_planner import run_planner_cr_scenario_result
 
 
 def evaluate(
@@ -30,10 +31,13 @@ def evaluate(
     rule_set: List[str],
     timeout: int = 600,
     repetitions: int = 5,
-):
+) -> Tuple[str, Tuple[int, int] | None]:
+    """Median computation time over the successful repetitions as table cell, and the verdict statistics of the rule
+    monitor (computed verdicts over all planning cycles, peak stored verdicts) of the last successful repetition."""
     print(f"Evaluating scenario {sc_path} - {conf}")
 
     computation_times = []
+    verdicts = None
     for _ in range(repetitions):
         config_path = Path(__file__).parent / f"configurations/planning/{sc_path.stem}.yaml"
 
@@ -64,13 +68,14 @@ def evaluate(
             rp_config.update()
             res = func_timeout(
                 timeout,
-                run_planner_cr_scenario,
+                run_planner_cr_scenario_result,
                 args=(rp_config,),
             )
             if res is None:
                 logging.error(f"No computation time returned for scenario {str(sc_path)} with config {conf.name}.")
             else:
-                computation_times.append(res)
+                computation_times.append(res.median_comp_time)
+                verdicts = (res.num_evaluations, res.num_stored_verdicts)
         except FunctionTimedOut:
             logging.error(
                 f"Timout during evaluating of scenario {str(rp_config.scenario.scenario_id)} with config {str(conf)}."
@@ -79,8 +84,8 @@ def evaluate(
             logging.error(f"Error evaluating predicate scenario from path {str(sc_path)} with config {str(conf)}.")
     # timeouts and errors are kept out of the median and reported as x if no repetition succeeded
     if not computation_times:
-        return FAILED_CELL
-    return format_cell(statistics.median(computation_times))
+        return FAILED_CELL, None
+    return format_cell(statistics.median(computation_times)), verdicts
 
 
 def eval_scenario(
@@ -89,8 +94,11 @@ def eval_scenario(
     timeout: int = 1200,
     repetitions: int = 5,
     max_config: int = 6,
-) -> np.ndarray:
+) -> Tuple[np.ndarray, List[List]]:
+    """Computation times per scenario and configuration, and the verdict statistics as rows
+    (scenario, configuration, computed verdicts, peak stored verdicts); "*" marks the complete evaluation."""
     res = np.array(["Scenario Name"] + [conf.name for conf in configs[1:7]], dtype=object).reshape(1, -1)
+    verdict_rows = []
 
     evaluations = []
     for base_idx, setting in enumerate(config_settings):
@@ -159,9 +167,12 @@ def eval_scenario(
         }
         for future in concurrent.futures.as_completed(future_to_conf):
             conf = future_to_conf[future]
-            res[conf[2], conf[4] + 1] = future.result()
+            cell, verdicts = future.result()
+            res[conf[2], conf[4] + 1] = cell
+            verdict_rows.append([res[conf[2], 0], conf[3].name, *(verdicts if verdicts is not None else (None, None))])
 
-    return res
+    verdict_rows.sort(key=lambda row: (row[0], row[1]))
+    return res, verdict_rows
 
 
 scenario_configs = [
@@ -206,7 +217,7 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
 
-    comp_summary = eval_scenario(
+    comp_summary, verdict_summary = eval_scenario(
         scenario_configs,
         max_workers=args.threads,
         timeout=args.timeout,
@@ -220,3 +231,8 @@ if __name__ == "__main__":
     print("##### Overall Summary #######")
     with open(f"{path}/comp_summary.txt", "w") as f:
         f.write(tabulate(comp_summary, headers="firstrow", tablefmt="latex", floatfmt=".2f"))
+    # computed and peak stored verdicts of the rule monitor per scenario and configuration (empty if the run failed)
+    with open(path / "planning_verdicts.csv", "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["scenario", "config", "computed_verdicts", "stored_verdicts"])
+        writer.writerows(verdict_summary)

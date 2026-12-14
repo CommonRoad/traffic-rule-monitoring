@@ -40,6 +40,10 @@ class PlanningResult:
     feedback: List[RejectedCandidate] = field(default_factory=list)
     # time step in which no rule-compliant trajectory was found
     failure_time_step: int | None = None
+    # verdicts computed by the rule monitor over all planning cycles and the sum over the rules of the peak number of
+    # stored verdicts (None without rule monitoring)
+    num_evaluations: int | None = None
+    num_stored_verdicts: int | None = None
 
 
 def _create_high_level_planner(config: ReactivePlannerConfiguration) -> HighLevelPlanner:
@@ -124,10 +128,21 @@ def run_planner_cr_scenario(
     :raises NoRuleCompliantTrajectoryError: if the goal was not reached since no rule-compliant trajectory was found;
         the computation time of such a run is not comparable, so callers report it as a failed run.
     """
+    return run_planner_cr_scenario_result(config, plot_limits).median_comp_time
+
+
+def run_planner_cr_scenario_result(
+    config: ReactivePlannerConfiguration, plot_limits: Tuple[float, float, float, float] | None = None
+) -> PlanningResult:
+    """
+    Runs the planner and returns the result of a run that reached the goal (computation time and verdict statistics).
+
+    :raises NoRuleCompliantTrajectoryError: if the goal was not reached since no rule-compliant trajectory was found.
+    """
     result = plan_cr_scenario(config, plot_limits)
     if not result.goal_reached:
         raise NoRuleCompliantTrajectoryError(result)
-    return result.median_comp_time
+    return result
 
 
 def plan_cr_scenario(
@@ -230,6 +245,10 @@ def plan_cr_scenario(
             _draw_time_step(config, planner, ego_vehicle, sampled_trajectory_bundle, current_count, plot_limits)
         if config.monitor.with_rule_monitoring:
             planner.prepare_monitor()
+
+    if config.monitor.with_rule_monitoring and config.rule_monitor is not None:
+        result.num_evaluations = config.rule_monitor.get_num_evaluations()
+        result.num_stored_verdicts = config.rule_monitor.get_num_stored_verdicts()
 
     if comp_times:
         cleaned_times = [comp_times[0]]
