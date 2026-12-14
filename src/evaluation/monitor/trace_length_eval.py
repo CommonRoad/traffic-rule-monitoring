@@ -7,7 +7,7 @@ import rvm
 import yaml
 
 from evaluation.monitor import path
-from evaluation.monitor.common_monitor import create_trace, evaluate, predicate_costs, update_trace
+from evaluation.monitor.common_monitor import VERDICT_COLUMNS, create_trace, evaluate, predicate_costs, update_trace
 
 try:
     import tikzplotlib
@@ -33,7 +33,7 @@ def eval_trace_length(
     if not path.exists():
         path.mkdir(parents=True, exist_ok=True)
 
-    df = pd.DataFrame(columns=["Approach", xlabel, "Comp. Time [s]"])
+    df = pd.DataFrame(columns=["Approach", xlabel, "Comp. Time [s]", *VERDICT_COLUMNS])
     formulas = [rvm.Parser.parse(form[1], form[0]) for form in spec]
 
     for trace_length in trace_lengths:
@@ -86,6 +86,7 @@ def eval_trace_length(
     plt.tick_params(axis="y", labelcolor="black", top=max_y)
     plt.legend(fontsize=30)
     plt.savefig(f"{path}/{name}.svg")
+    df.to_csv(f"{path}/{name}.csv", index=False)
     if with_tex and tikzplotlib:
         tikzplotlib.save(f"{path}/{name}.tex")
     elif with_tex and not tikzplotlib:

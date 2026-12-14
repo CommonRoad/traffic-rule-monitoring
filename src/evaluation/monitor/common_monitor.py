@@ -23,7 +23,7 @@ PREDICATE_DELAYS_MS = {"a": 0.0001, "b": 0.005, "c": 0.002, "d": 0.001, "e": 0.0
 
 
 def predicate_costs(inverted: bool = False, probability: float = 0.5) -> dict:
-    """Predicate costs [cost, satisfaction probability, priority] of the artificial predicates for the reordering.
+    """Predicate costs [cost, satisfaction probability] of the artificial predicates for the reordering.
 
     The cost in [0, 100] is the computation time relative to the slowest predicate. The satisfaction probability of
     the pseudorandom traces is not known and set to 0.5. Inverted costs (cost -> 100 - cost, probability ->
@@ -32,7 +32,7 @@ def predicate_costs(inverted: bool = False, probability: float = 0.5) -> dict:
     costs = {}
     for name, delay in PREDICATE_DELAYS_MS.items():
         cost = 100.0 * delay / slowest
-        costs[name] = [100.0 - cost, 1.0 - probability, 0.0] if inverted else [cost, probability, 0.0]
+        costs[name] = [100.0 - cost, 1.0 - probability] if inverted else [cost, probability]
     return costs
 
 
@@ -193,6 +193,10 @@ def gen_figs():
     plt.savefig(figs_path / "space_complexity.png")
 
 
+# columns that evaluate() appends after the approach, the x value, and the computation time
+VERDICT_COLUMNS = ["Computed Verdicts", "Stored Verdicts"]
+
+
 def evaluate(
     approach: str,
     mon: rvm.Hydra2,
@@ -222,4 +226,11 @@ def evaluate(
         start = time.time()
         mon.evaluate(tr)
         elapsed_time += time.time() - start
-    df.loc[len(df)] = [approach, trace_length if spec_size is None else spec_size, elapsed_time / num_iters]
+    # verdicts computed in the last evaluation and verdicts stored after it
+    df.loc[len(df)] = [
+        approach,
+        trace_length if spec_size is None else spec_size,
+        elapsed_time / num_iters,
+        mon.get_num_evaluations(),
+        mon.get_num_stored_verdicts(),
+    ]

@@ -1,5 +1,6 @@
 import argparse
 import concurrent.futures
+import csv
 import statistics
 import time
 from pathlib import Path
@@ -65,8 +66,11 @@ def evaluate(
     conf: EvalConfig,
     rule_set: List[str],
     exp_result: Dict[int, Dict[str, Dict[int, List[int]]]],
-) -> float:
-    """Single timed run; raises if the evaluation fails."""
+) -> Tuple[float, int, int]:
+    """Single timed run; raises if the evaluation fails.
+
+    :return: computation time, number of computed verdicts, and the sum over the rules of the peak number of stored
+        verdicts"""
     print(f"Evaluating scenario {sc.scenario_id} - {conf}")
     sim_param = crmonitor.MonitorSimulationParameters()
     sim_param.world_parameters = crcpp.WorldParameters(
@@ -147,7 +151,7 @@ def evaluate(
     print(
         f"Computation time {conf.name}: {end_time - start_time:.6f} seconds / Num. vehicles: {len(sc.obstacles)} / Num. time steps: {sum([obs.prediction.final_time_step - obs.initial_state.time_step for obs in sc.obstacles])}"
     )
-    return end_time - start_time
+    return end_time - start_time, monitor.get_num_evaluations(), monitor.get_num_stored_verdicts()
 
 
 def evaluate_with_cutoff(
@@ -157,11 +161,14 @@ def evaluate_with_cutoff(
     exp_result: Dict[int, Dict[str, Dict[int, List[int]]]],
     repetitions: int,
     cutoff: float,
-) -> str:
-    """Median computation time over the successful repetitions as table cell.
+) -> Tuple[str, Tuple[int, int] | None]:
+    """Median computation time over the successful repetitions as table cell, and the verdict statistics.
 
-    Repetitions that fail or exceed the cut-off are kept out of the median; "x" if none succeeded."""
+    Repetitions that fail or exceed the cut-off are kept out of the median; "x" if none succeeded.
+    The verdict statistics (computed verdicts, peak stored verdicts) are the same for all repetitions; None if no
+    repetition succeeded."""
     computation_times = []
+    verdicts = None
     for _ in range(repetitions):
         status, value = run_with_cutoff(evaluate, (sc, conf, rule_set, exp_result), cutoff)
         if status != "ok":
@@ -169,14 +176,19 @@ def evaluate_with_cutoff(
             if status == "timeout":
                 break  # a repeated run would exceed the cut-off again
             continue
-        computation_times.append(value)
-    return format_cell(statistics.median(computation_times) if computation_times else None)
+        computation_time, num_evaluations, num_stored_verdicts = value
+        computation_times.append(computation_time)
+        verdicts = (num_evaluations, num_stored_verdicts)
+    return format_cell(statistics.median(computation_times) if computation_times else None), verdicts
 
 
 def eval_scenario(
     config_settings: List[Tuple], max_workers: int = 24, repetitions: int = 5, cutoff: float = CUTOFF_SECONDS
-) -> np.ndarray:
+) -> Tuple[np.ndarray, List[List]]:
+    """Computation times per scenario and configuration, and the verdict statistics as rows
+    (scenario, configuration, computed verdicts, peak stored verdicts)."""
     header = ["Scenario Name", "num_vehicles", "num_time_steps"] + [conf.name for conf in configs[1:7]]
+    verdict_rows = []
     res = np.array(header, dtype=object).reshape(1, -1)
     evaluations = []
     for base_idx, setting in enumerate(config_settings):
@@ -245,9 +257,14 @@ def eval_scenario(
         }
         for future in concurrent.futures.as_completed(future_to_conf):
             conf = future_to_conf[future]
-            res[conf[2] + 1, conf[4] + 3] = future.result()
+            cell, verdicts = future.result()
+            res[conf[2] + 1, conf[4] + 3] = cell
+            verdict_rows.append(
+                [str(conf[0].scenario_id), conf[3].name, *(verdicts if verdicts is not None else (None, None))]
+            )
 
-    return res
+    verdict_rows.sort(key=lambda row: (row[0], row[1]))
+    return res, verdict_rows
 
 
 scenario_configs = [
@@ -310,6 +327,17 @@ def store_summary_table():
         )
 
 
+def store_verdict_summary(rows: List[List]):
+    """Stores the computed verdicts and the summed per-rule peaks of stored verdicts per scenario and configuration
+    (empty if the evaluation failed)."""
+    path = Path(__file__).parent / "output/planning"
+    path.mkdir(parents=True, exist_ok=True)
+    with open(path / "scenario_evaluation_verdicts.csv", "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["scenario", "config", "computed_verdicts", "stored_verdicts"])
+        writer.writerows(rows)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Evaluate predicates on scenarios.")
     parser.add_argument("--threads", type=int, default=1, help="Number of parallel workers.")
@@ -321,8 +349,9 @@ if __name__ == "__main__":
         help="Cut-off time in seconds per evaluation (default: 20 min); exceeded evaluations are reported as x.",
     )
     args = parser.parse_args()
-    comp_summary = eval_scenario(
+    comp_summary, verdict_summary = eval_scenario(
         scenario_configs, max_workers=args.threads, repetitions=args.repetitions, cutoff=args.cutoff
     )
 
     store_summary_table()
+    store_verdict_summary(verdict_summary)

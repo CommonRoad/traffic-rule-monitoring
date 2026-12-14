@@ -13,7 +13,7 @@ except ImportError:
 from matplotlib import pyplot as plt
 
 from evaluation.monitor import path
-from evaluation.monitor.common_monitor import create_trace, evaluate, update_trace
+from evaluation.monitor.common_monitor import VERDICT_COLUMNS, create_trace, evaluate, update_trace
 
 plt.style.use("ggplot")
 
@@ -53,7 +53,7 @@ def formula_size_eval(
     if not path.exists():
         path.mkdir(parents=True, exist_ok=True)
 
-    df = pd.DataFrame(columns=["Approach", "Formula Size", "Computation Time [s]"])
+    df = pd.DataFrame(columns=["Approach", "Formula Size", "Computation Time [s]", *VERDICT_COLUMNS])
     update_trace(trace := create_trace(trace_length, num_atomics, seed, pred))
     for spec_size in range(2, max_formula_size + 1, 2):
         print(spec_size)
@@ -93,6 +93,7 @@ def formula_size_eval(
     plt.tick_params(axis="y", labelcolor="black", top=max_y)
     plt.legend(fontsize=30)
     plt.savefig(f"{path}/{name}.svg")
+    df.to_csv(f"{path}/{name}.csv", index=False)
     if with_tex and tikzplotlib:
         tikzplotlib.save(f"{path}/{name}.tex")
     elif with_tex and not tikzplotlib:
