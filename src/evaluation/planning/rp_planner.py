@@ -3,7 +3,7 @@ import statistics
 from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass, field
-from typing import List, Tuple
+from typing import Collection, List, Tuple
 
 from commonroad.visualization.mp_renderer import MPRenderer
 from commonroad_rp.feedback import RejectedCandidate
@@ -120,7 +120,9 @@ class NoRuleCompliantTrajectoryError(RuntimeError):
 
 
 def run_planner_cr_scenario(
-    config: ReactivePlannerConfiguration, plot_limits: Tuple[float, float, float, float] | None = None
+    config: ReactivePlannerConfiguration,
+    plot_limits: Tuple[float, float, float, float] | None = None,
+    vis_time_steps: Collection[int] | None = None,
 ) -> float:
     """
     Runs the planner and returns the median computation time of the rule checks (see plan_cr_scenario).
@@ -128,25 +130,29 @@ def run_planner_cr_scenario(
     :raises NoRuleCompliantTrajectoryError: if the goal was not reached since no rule-compliant trajectory was found;
         the computation time of such a run is not comparable, so callers report it as a failed run.
     """
-    return run_planner_cr_scenario_result(config, plot_limits).median_comp_time
+    return run_planner_cr_scenario_result(config, plot_limits, vis_time_steps).median_comp_time
 
 
 def run_planner_cr_scenario_result(
-    config: ReactivePlannerConfiguration, plot_limits: Tuple[float, float, float, float] | None = None
+    config: ReactivePlannerConfiguration,
+    plot_limits: Tuple[float, float, float, float] | None = None,
+    vis_time_steps: Collection[int] | None = None,
 ) -> PlanningResult:
     """
     Runs the planner and returns the result of a run that reached the goal (computation time and verdict statistics).
 
     :raises NoRuleCompliantTrajectoryError: if the goal was not reached since no rule-compliant trajectory was found.
     """
-    result = plan_cr_scenario(config, plot_limits)
+    result = plan_cr_scenario(config, plot_limits, vis_time_steps)
     if not result.goal_reached:
         raise NoRuleCompliantTrajectoryError(result)
     return result
 
 
 def plan_cr_scenario(
-    config: ReactivePlannerConfiguration, plot_limits: Tuple[float, float, float, float] | None = None
+    config: ReactivePlannerConfiguration,
+    plot_limits: Tuple[float, float, float, float] | None = None,
+    vis_time_steps: Collection[int] | None = None,
 ) -> PlanningResult:
     """
     Closed-loop planning in a CommonRoad scenario as in Alg. 1 (rule-compliant motion planning).
@@ -155,8 +161,15 @@ def plan_cr_scenario(
     trajectory (Alg. 1, last line). The run then stops and F is returned in the result such that the caller can
     execute a fail-safe trajectory or repair the trajectory.
     If config.planning.high_level_planner is set, the high-level planner adapts the sampling space.
+
+    :param vis_time_steps: time steps to visualize (None: all). In all other time steps, the complete collision and rule
+        evaluation of all candidates is switched off since it is only needed to color the candidates; the planned
+        trajectory is the same (first valid candidate in the order of the costs).
     """
     initialize_logger(config)
+    complete_collision_eval = config.debug.complete_collision_eval
+    complete_rule_eval = config.debug.complete_rule_eval
+    save_or_show = config.debug.show_plots or config.debug.save_plots
     use_hlp = config.planning.high_level_planner
     if use_hlp:
         # we draw the planning steps ourselves (plot limits, ego style) as for the plain planner
@@ -178,6 +191,11 @@ def plan_cr_scenario(
         current_count = len(planner.record_state_list) - 1
         ego_vehicle = None
         sampled_trajectory_bundle = None
+
+        visualize = save_or_show and (vis_time_steps is None or current_count in vis_time_steps)
+        if vis_time_steps is not None:
+            config.debug.complete_collision_eval = complete_collision_eval and visualize
+            config.debug.complete_rule_eval = complete_rule_eval and visualize
 
         # check if planning cycle or not
         plan_new_trajectory = current_count % config.planning.replanning_frequency == 0
@@ -216,7 +234,7 @@ def plan_cr_scenario(
                 )
 
             # visualization: create ego Vehicle for planned trajectory and store sampled trajectory set
-            if config.debug.show_plots or config.debug.save_plots:
+            if visualize:
                 ego_vehicle = planner.convert_state_list_to_commonroad_object(optimal[0].state_list)
                 if config.debug.draw_traj_set:
                     sampled_trajectory_bundle = deepcopy(planner.stored_trajectories)
@@ -235,16 +253,19 @@ def plan_cr_scenario(
                     collision_checker=planner.collision_checker,
                     coordinate_system=planner.coordinate_system,
                 )
-            if config.debug.show_plots or config.debug.save_plots:
+            if visualize:
                 ego_vehicle = planner.convert_state_list_to_commonroad_object(optimal[0].state_list)
 
         print(f"current time step: {current_count}")
 
         # visualize the current time step of the simulation
-        if config.debug.show_plots or config.debug.save_plots:
+        if visualize:
             _draw_time_step(config, planner, ego_vehicle, sampled_trajectory_bundle, current_count, plot_limits)
         if config.monitor.with_rule_monitoring:
             planner.prepare_monitor()
+
+    config.debug.complete_collision_eval = complete_collision_eval
+    config.debug.complete_rule_eval = complete_rule_eval
 
     if config.monitor.with_rule_monitoring and config.rule_monitor is not None:
         result.num_evaluations = config.rule_monitor.get_num_evaluations()
