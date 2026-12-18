@@ -58,7 +58,7 @@ RUN pip install --no-cache-dir --no-deps \
 
 # Install the remaining (public) dependencies of the evaluation package.
 # The repository itself is mounted to /workspace at runtime and installed with `pip install -e .` (see README).
-COPY pyproject.toml README.md /tmp/evaluation/
+COPY pyproject.toml README.md LICENSE /tmp/evaluation/
 COPY src /tmp/evaluation/src
 RUN pip install --no-cache-dir /tmp/evaluation && pip uninstall -y evaluation && rm -rf /tmp/evaluation
 

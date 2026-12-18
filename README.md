@@ -182,10 +182,12 @@ python 05_planning_computation_time.py [--threads N] [--timeout 1200]
 
 ### `06_planning_visualization.py`
 
-Plots planning steps and the final trajectory of the planning scenarios with and without the monitor.
+Plots planning steps and the final trajectory of the planning scenarios with the monitor.
+Only the time steps shown in the paper are plotted, and all candidates are only evaluated in these time steps; in all other time steps, the planner stops at the first valid candidate.
+Use `--all-time-steps` to evaluate all candidates and plot in every time step (takes hours).
 The plots are written to `output/planning`.
 ```bash
-python 06_planning_visualization.py
+python 06_planning_visualization.py [--all-time-steps]
 ```
 
 ### `07_set_based.py`
