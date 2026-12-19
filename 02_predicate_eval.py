@@ -5,6 +5,7 @@ import csv
 import dataclasses
 import enum
 import logging
+import re
 import statistics
 from pathlib import Path
 from typing import Dict, List
@@ -16,7 +17,7 @@ from func_timeout import FunctionTimedOut, func_timeout
 
 from evaluation.common.config import activated_intersection_rule_set, activated_interstate_rule_set
 from evaluation.common.scenario_eval import load_scenario
-from evaluation.predicate_collection import extract_arg_combinations
+from evaluation.predicate_collection import extract_arg_combinations, insert_intersection_ids
 
 
 @dataclasses.dataclass
@@ -54,18 +55,20 @@ class PredicateCost:
 pred_cost_collection: Dict[str, PredicateCost] = {}
 
 
-def evaluate_predicate(pred_name: str, paths: List[Path], step_size: int):
+def evaluate_predicate(pred_name: str, paths: List[Path], step_size: int, rules: List[str]):
     global pred_cost_collection
     pred = crcpp.predicates()[pred_name]
     logging.info(f"-------------Evaluating predicate: {pred_name}---------------")
     pred_cost_collection[pred_name] = PredicateCost()
     timer = crcpp.Timer()
     pred_stat = crcpp.PredicateStatistics()
-    additional_function_parameters = extract_arg_combinations(pred_name)
+    additional_function_parameters = extract_arg_combinations(pred_name, rules)
 
-    for param_combi in additional_function_parameters:
-        for sc_path in paths:
-            evaluate_scenario(param_combi, pred, pred_name, pred_stat, sc_path, timer, step_size)
+    for sc_path in paths:
+        intersection_ids = [inter.intersection_id for inter in load_scenario(sc_path).lanelet_network.intersections]
+        for param_combi in additional_function_parameters:
+            for arguments in insert_intersection_ids(param_combi, intersection_ids):
+                evaluate_scenario(arguments, pred, pred_name, pred_stat, sc_path, timer, step_size)
 
     pred_cost_collection[pred_name].num_executions = pred_stat.num_executions
     pred_cost_collection[pred_name].satisfactions = pred_stat.num_satisfaction
@@ -88,12 +91,15 @@ def execute_dateset_eval(paths: List[Path], scenario_type: ScenarioType, max_wor
     Execute the dataset evaluation for all scenarios in the CommonRoad dataset.
     """
     if scenario_type == ScenarioType.INTERSTATE:
-        rel_predicates = extract_relevant_predicates(activated_interstate_rule_set)
+        rules = activated_interstate_rule_set
     else:
-        rel_predicates = extract_relevant_predicates(activated_intersection_rule_set)
+        rules = activated_intersection_rule_set
+    rel_predicates = extract_relevant_predicates(rules)
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
-        futures = [executor.submit(evaluate_predicate, pred_name, paths, step_size) for pred_name in rel_predicates]
+        futures = [
+            executor.submit(evaluate_predicate, pred_name, paths, step_size, rules) for pred_name in rel_predicates
+        ]
         concurrent.futures.wait(futures)
 
     global pred_cost_collection
@@ -133,7 +139,8 @@ def extract_relevant_predicates(rules: List[str]) -> List[str]:
             if elem[0] != rule:
                 continue
             for pred in crcpp.predicates().keys():
-                if pred[:-10] in elem[1]:
+                # complete name, since names can be part of other names (e.g., in_intersection_conflict_area)
+                if re.search(rf"(?<!\w){pred[:-10]}\(", elem[1]) and pred not in rel_predicates:
                     rel_predicates.append(pred)
     return rel_predicates
 

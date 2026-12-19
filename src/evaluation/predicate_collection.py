@@ -1,156 +1,54 @@
 import itertools
-from enum import Enum
+import re
 from typing import Dict, List
 
-import crcpp
+import crmonitor
 
-
-class Argument(Enum):
-    LANELET_TYPE = 1
-    TRAFFIC_LIGHT_TYPE = 2
-    INTERSECTION_TYPE = 3
-    TRAFFIC_SIGN_TYPE = 4
-    OBSTACLE_TYPE = 5
-    SIDE = 6
-    THRESHOLD = 7
-    TURNING_DIRECTION = 8
-    LINE_MARKING_TYPE = 9
-
-
-class Side(Enum):
-    LEFT = "left"
-    RIGHT = "right"
-
-
-predicate_collection_args: Dict[str, List[Argument]] = {
-    "adjacent_lanelet_of_type_predicate": [Argument.SIDE, Argument.LANELET_TYPE],
-    # "approach_intersection_predicate",
-    "at_intersection_type_predicate": [Argument.INTERSECTION_TYPE],
-    # "at_same_intersection_predicate",
-    "at_traffic_light_predicate": [Argument.TURNING_DIRECTION, Argument.TRAFFIC_LIGHT_TYPE],
-    "at_traffic_sign_predicate": [Argument.TRAFFIC_SIGN_TYPE],
-    "brakes_stronger_predicate": [Argument.THRESHOLD],
-    # "braking_at_intersection_possible_predicate",
-    # "causes_braking_intersection_predicate",
-    "close_to_intersection_predicate": [Argument.INTERSECTION_TYPE],
-    "close_to_lane_border_predicate": [Argument.SIDE],
-    # "close_to_stop_line_predicate",
-    "completely_on_lanelet_type_predicate": [Argument.LANELET_TYPE],
-    "decelerates_predicate": [Argument.THRESHOLD],
-    # "drives_faster_predicate",
-    # "drives_with_slightly_higher_speed_predicate",
-    "has_priority_predicate": [Argument.TURNING_DIRECTION, Argument.TURNING_DIRECTION],
-    # "high_computation_time_test_predicate",
-    # "in_front_of_predicate",
-    # "in_intersection_conflict_area_predicate",
-    "in_neighboring_lane_predicate": [Argument.SIDE],
-    "in_outermost_lane_predicate": [Argument.SIDE],
-    # "in_projection_domain_predicate",
-    # "in_same_lane_predicate",
-    # "in_single_lane_predicate",
-    # "in_standstill_predicate",
-    # "interstate_broad_enough_predicate",
-    "is_of_type_predicate": [Argument.OBSTACLE_TYPE],
-    # "keeps_braking_speed_limit_predicate",
-    # "keeps_fov_speed_limit_predicate",
-    # "keeps_lane_speed_limit_predicate",
-    # "keeps_min_speed_limit_predicate",
-    # "keeps_safe_distance_prec_predicate",
-    # "keeps_type_speed_limit_predicate",
-    "lane_based_orientation_side_predicate": [Argument.SIDE],
-    # "lane_based_orientation_similar_predicate",
-    "lateral_distance_to_obstacle_above_threshold_predicate": [Argument.THRESHOLD],
-    # "left_of_predicate",
-    # "low_computation_time_test_predicate",
-    # "makes_u_turn_predicate",
-    # "narrow_road_predicate",
-    "neighboring_lane_opp_driving_dir_predicate": [Argument.SIDE],
-    # "on_incoming_left_of_predicate",
-    "on_lanelet_with_successor_type_predicate": [Argument.LANELET_TYPE],
-    "on_lanelet_with_type_predicate": [Argument.LANELET_TYPE],
-    # "on_oncoming_of_predicate",
-    # "on_road_predicate",
-    # "on_same_road_predicate",
-    "on_similar_oriented_lanelet_with_type_predicate": [Argument.LANELET_TYPE],
-    "on_similar_oriented_lanelet_without_type_predicate": [Argument.LANELET_TYPE],
-    # "orientation_towards_predicate",
-    # "overtaking_allowed_predicate",
-    "parallel_to_lane_marking_of_type_on_side_predicate": [Argument.SIDE, Argument.LINE_MARKING_TYPE],
-    # "preserves_traffic_flow_predicate",
-    # "relevant_traffic_light_predicate",
-    # "reverses_predicate",
-    # "right_of_predicate",
-    # "signal_set_predicate",
-    # "slow_other_vehicle_predicate",
-    # "stop_line_in_front_predicate",
-    "two_or_more_lanes_for_one_dir_predicate": [Argument.SIDE],
-    # "unobstructed_intersection_view_predicate",
-    "velocity_below_threshold_predicate": [Argument.THRESHOLD],
+# values of the quantified variables in the traffic rules; intersections are taken from the scenario (None)
+variable_domains: Dict[str, List[str] | None] = {
+    "d": ["left", "right", "straight"],
+    "dir": ["left", "right", "straight"],
+    "dir1": ["left", "right", "straight"],
+    "dir2": ["left", "right", "straight"],
+    "i1": None,
 }
 
-param_values: Dict[str, List[str]] = {
-    "brakes_stronger_predicate": ["-2.0"],
-    "decelerates_predicate": ["-2.0"],
-    "lateral_distance_to_obstacle_above_threshold_predicate": ["1.5"],  # d_min_urban 1.5 d_min_non_urban 2.0
-    "velocity_below_threshold_predicate": [
-        "8.33"
-    ],  # max_congestion_velocity: 2.78, max_slow_moving_traffic_velocity: 8.33, max_queue_of_vehicles_velocity: 3.0
-}
+# arguments which are passed to the predicates as vehicles
+vehicle_arguments = {"'x_ego'", "x_o", "x_p"}
 
 
-rel_obs_types = [
-    crcpp.ObstacleType.vehicle,
-    crcpp.ObstacleType.car,
-    crcpp.ObstacleType.truck,
-    crcpp.ObstacleType.bus,
-    crcpp.ObstacleType.bicycle,
-    crcpp.ObstacleType.motorcycle,
-    crcpp.ObstacleType.pedestrian,
-]
-
-rel_lanelet_types = [
-    crcpp.LaneletType.accessRamp,
-    crcpp.LaneletType.exitRamp,
-    crcpp.LaneletType.highway,
-    crcpp.LaneletType.intersection,
-    crcpp.LaneletType.interstate,
-    crcpp.LaneletType.incoming,
-    crcpp.LaneletType.mainCarriageWay,
-    crcpp.LaneletType.shoulder,
-]
-
-rel_traffic_light_states = [crcpp.TrafficLightState.red, crcpp.TrafficLightState.green, crcpp.TrafficLightState.yellow]
-
-rel_intersection_types = [crcpp.IntersectionType.FOUR_WAY_INTERSECTION, crcpp.IntersectionType.T_INTERSECTION]
-
-rel_line_markings = [crcpp.LineMarking.solid, crcpp.LineMarking.dashed]
-
-
-def extract_arg_combinations(pred_name: str) -> List[List[str]]:
+def extract_arg_combinations(pred_name: str, rules: List[str]) -> List[List[str | None]]:
     """
-    Extract argument combinations for a given predicate name.
-    """
-    args = []
-    if pred_name in predicate_collection_args:
-        for idx, arg in enumerate(predicate_collection_args[pred_name]):
-            if arg is Argument.LANELET_TYPE:
-                args.append([lt.name for lt in rel_lanelet_types])
-            if arg is Argument.TRAFFIC_LIGHT_TYPE:
-                args.append([tl.name for tl in rel_traffic_light_states])
-            if arg is Argument.INTERSECTION_TYPE:
-                args.append([it.name for it in rel_intersection_types])
-            if arg is Argument.TRAFFIC_SIGN_TYPE:
-                args.append(["stop", "yield", "priority", "max_speed"])
-            if arg is Argument.OBSTACLE_TYPE:
-                args.append([ot.name for ot in rel_obs_types])
-            if arg is Argument.SIDE:
-                args.append([side.value for side in Side])
-            if arg is Argument.THRESHOLD:
-                args.append([param_values[pred_name][idx]])
-            if arg is Argument.TURNING_DIRECTION:
-                args.append([side.value for side in Side])
-            if arg is Argument.LINE_MARKING_TYPE:
-                args.append([lt.name for lt in rel_line_markings])
+    Extracts the argument combinations (without vehicles) with which a predicate occurs in the given traffic rules, so
+    that costs and satisfaction probabilities correspond to the evaluation of these rules. Named parameters are replaced
+    by their values and quantified variables by all values of their domain.
 
-        return [[list(comb) for comb in itertools.product(*args)][0]]
-    return [["0.0"]]
+    :param pred_name: Name of the predicate (with suffix _predicate).
+    :param rules: IDs of the traffic rules.
+    :return: Argument combinations; None is a placeholder for the ID of an intersection (see insert_intersection_ids).
+    """
+    parameters = crmonitor.get_rule_parameters()
+    combinations = set()
+    for rule_id, formula, *_ in crmonitor.get_traffic_rules_complete():
+        if rule_id not in rules:
+            continue
+        for call in re.findall(rf"(?<!\w){pred_name.removesuffix('_predicate')}\(([^()]*)\)", formula):
+            values = []
+            for arg in (arg.strip() for arg in call.split(",")):
+                if arg in vehicle_arguments:
+                    continue
+                if arg.startswith("'"):
+                    name = arg.strip("'")
+                    values.append([str(parameters[name]) if name in parameters else name])
+                else:
+                    values.append(variable_domains[arg] or [None])
+            combinations.update(itertools.product(*values))
+    # some predicates without arguments still access the first argument
+    return [list(comb) or ["0.0"] for comb in sorted(combinations, key=str)]
+
+
+def insert_intersection_ids(arguments: List[str | None], intersection_ids: List[int]) -> List[List[str]]:
+    """Replaces the placeholder of an intersection by each intersection of a scenario."""
+    if None not in arguments:
+        return [arguments]
+    return [[str(inter_id) if arg is None else arg for arg in arguments] for inter_id in intersection_ids]
