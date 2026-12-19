@@ -1,106 +1,103 @@
 predicateCost:
   in_front_of:
-    cost: 8.1484
-    probability: 0.0368
+    cost: 5.396
+    probability: 0.0341
   in_same_lane:
-    cost: 20.1214
-    probability: 0.2776
+    cost: 11.9602
+    probability: 0.2793
   in_single_lane:
-    cost: 20.0359
-    probability: 0.7157
+    cost: 12.3681
+    probability: 0.7199
   keeps_safe_distance_prec:
-    cost: 8.512
-    probability: 0.9935
+    cost: 5.6741
+    probability: 0.9943
   lane_based_orientation_similar:
-    cost: 8.5935
-    probability: 1.0
-  on_same_road:
-    cost: 20.4537
-    probability: 0.983
+    cost: 5.5629
+    probability: 0.9985
   orientation_towards:
-    cost: 95.353
-    probability: 0.4154
+    cost: 100.0
+    probability: 0.3987
   brakes_stronger:
-    cost: 0.9311
-    probability: 0.0546
+    cost: 0.5007
+    probability: 0.0548
   decelerates:
-    cost: 0.9764
-    probability: 0.0606
+    cost: 0.6119
+    probability: 0.2111
   keeps_braking_speed_limit:
-    cost: 1.4707
+    cost: 0.5934
     probability: 1.0
   keeps_fov_speed_limit:
-    cost: 1.2066
+    cost: 0.6119
     probability: 1.0
   keeps_lane_speed_limit:
-    cost: 43.271
+    cost: 30.7349
     probability: 1.0
   keeps_type_speed_limit:
-    cost: 0.4755
+    cost: 0.5377
     probability: 1.0
   causes_braking_intersection:
-    cost: 1.4995
-    probability: 0.0468
+    cost: 0.4636
+    probability: 0.048
   in_intersection_conflict_area:
-    cost: 88.5259
-    probability: 0.0
+    cost: 90.7489
+    probability: 0.0007
   preserves_traffic_flow:
-    cost: 46.0272
-    probability: 1.0
+    cost: 30.6051
+    probability: 0.9921
   slow_other_vehicle:
-    cost: 45.6515
-    probability: 0.0
-  keeps_min_speed_limit:
-    cost: 43.3906
-    probability: 1.0
+    cost: 30.8647
+    probability: 0.0079
   close_to_stop_line:
-    cost: 43.0222
+    cost: 30.8183
     probability: 0.0
   in_standstill:
-    cost: 1.6648
+    cost: 0.6026
     probability: 0.0
   velocity_below_threshold:
-    cost: 1.0679
-    probability: 0.0113
+    cost: 0.7417
+    probability: 0.0258
   drives_faster:
-    cost: 0.4559
-    probability: 0.6147
+    cost: 0.4079
+    probability: 0.618
   drives_with_slightly_higher_speed:
-    cost: 1.4294
-    probability: 0.5667
+    cost: 0.445
+    probability: 0.5697
   left_of:
-    cost: 3.738
-    probability: 0.0109
+    cost: 1.7987
+    probability: 0.0106
   on_lanelet_with_type:
-    cost: 21.5693
-    probability: 0.0
+    cost: 13.2396
+    probability: 0.25
   parallel_to_lane_marking_of_type_on_side:
-    cost: 46.515
+    cost: 13.7774
     probability: 0.0
   makes_u_turn:
-    cost: 100.0
-    probability: 0.0
+    cost: 80.4298
+    probability: 0.0047
   reverses:
-    cost: 1.0883
+    cost: 0.5563
     probability: 0.0
   adjacent_lanelet_of_type:
-    cost: 22.881
-    probability: 0.0
+    cost: 13.833
+    probability: 0.2616
   close_to_lane_border:
-    cost: 63.8703
-    probability: 0.0355
+    cost: 44.5391
+    probability: 0.1101
   in_outermost_lane:
-    cost: 21.5695
-    probability: 0.2359
+    cost: 13.2025
+    probability: 0.2381
   interstate_broad_enough:
-    cost: 15.1845
-    probability: 0.9806
+    cost: 7.343
+    probability: 0.9636
   lateral_distance_to_obstacle_above_threshold:
-    cost: 9.7162
-    probability: 0.7881
+    cost: 5.8966
+    probability: 0.9726
   neighboring_lane_opp_driving_dir:
-    cost: 20.8273
-    probability: 0.0
+    cost: 13.1469
+    probability: 0.004
+  on_same_road:
+    cost: 12.2383
+    probability: 0.9884
   right_of:
-    cost: 3.8989
-    probability: 0.0249
+    cost: 1.6874
+    probability: 0.0239
